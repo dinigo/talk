@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Read 📖</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://unpkg.com/primeicons@8.0.2/primeicons.css">
+    <link rel="stylesheet" href="app.css?v=20261022-5">
+</head>
+<body>
+
+<div id="app" v-cloak>
+    <p-tabs class="app-tabs" :value="activeView" @update:value="navigate">
+    <header class="app-header">
+        <nav class="app-navigation" aria-label="Primary navigation">
+            <p-tab-list aria-label="Library views">
+            <p-tab value="podcasts" aria-label="Podcasts" :aria-describedby="newPodcastCount ? 'podcast-count' : null">
+                <p-overlay-badge :value="newPodcastCount" severity="success" size="small" class="tab-count"
+                                 :pt="{pcBadge: {root: {id: 'podcast-count', hidden: !newPodcastCount, 'aria-label': `${newPodcastCount} new podcasts`}}}">
+                    <span class="tab-label"><i class="pi pi-microphone" aria-hidden="true"></i>Podcasts</span>
+                </p-overlay-badge>
+            </p-tab>
+            <p-tab value="audiobooks" aria-label="Books" :aria-describedby="newBookCount ? 'book-count' : null">
+                <p-overlay-badge :value="newBookCount" severity="success" size="small" class="tab-count"
+                                 :pt="{pcBadge: {root: {id: 'book-count', hidden: !newBookCount, 'aria-label': `${newBookCount} new books`}}}">
+                    <span class="tab-label"><i class="pi pi-book" aria-hidden="true"></i>Books</span>
+                </p-overlay-badge>
+            </p-tab>
+            <p-tab value="jobs" aria-label="Jobs" :aria-describedby="jobCount ? 'job-count' : null">
+                <p-overlay-badge :value="jobCount" severity="info" size="small" class="tab-count"
+                                 :pt="{pcBadge: {root: {id: 'job-count', hidden: !jobCount, 'aria-label': `${jobCount} active, queued or failed jobs`}}}">
+                    <span class="tab-label"><i class="pi pi-list-check" aria-hidden="true"></i>Jobs</span>
+                </p-overlay-badge>
+            </p-tab>
+            </p-tab-list>
+        </nav>
+    </header>
+
+    <div class="notification-region" role="region" aria-label="Notifications">
+        <p-message v-for="message in notifications" :key="message.id" :severity="message.severity"
+                   :life="message.life" closable class="app-notification"
+                   :pt="{root: {role: message.role, 'aria-live': message.live}}"
+                   @close="dismissNotification(message.id)" @life-end="dismissNotification(message.id)">
+            {{ message.text }}
+        </p-message>
+    </div>
+
+    <main class="app-content">
+        <p-tab-panels class="app-panels">
+        <p-tab-panel value="podcasts">
+        <section ref="podcastView" class="app-view"
+                 aria-label="Podcasts">
+            <podcast-discovery v-if="podcastSection && podcastSection.groups.length"
+                               :section="podcastSection"></podcast-discovery>
+            <p-message v-else severity="secondary" :closable="false">
+                No podcasts yet. Use Add to queue one.
+            </p-message>
+        </section>
+        </p-tab-panel>
+
+        <p-tab-panel value="audiobooks">
+        <section ref="audiobookView" class="app-view"
+                 aria-label="Books">
+            <audiobook-discovery v-if="audiobookSection && audiobookSection.groups.length"
+                                 :section="audiobookSection"></audiobook-discovery>
+            <p-message v-else severity="secondary" :closable="false">
+                No books yet. Use Add to upload an EPUB, PDF or Markdown file.
+            </p-message>
+        </section>
+        </p-tab-panel>
+
+        <p-tab-panel value="jobs">
+        <section ref="jobsView" id="jobs" class="app-view"
+                 aria-label="Conversion jobs">
+            <p-card>
+                <template #title>Jobs</template>
+                <template #content>
+                    <ul v-if="jobCount" class="job-list">
+                        <job-ongoing v-for="job in ongoing" :key="job.job_id" :job="job"></job-ongoing>
+                        <job-queued v-for="(job, index) in queued" :key="job.job_id"
+                                    :job="job" :position="index + 1"></job-queued>
+                        <job-error v-for="job in failed" :key="job.job_id" :job="job"
+                                   @remove="removeJob"></job-error>
+                    </ul>
+                    <p-message v-else severity="secondary" :closable="false">
+                        No active, queued, or failed jobs.
+                    </p-message>
+                </template>
+            </p-card>
+        </section>
+        </p-tab-panel>
+        </p-tab-panels>
+        <p-button class="add-content-fab" icon="pi pi-plus" severity="warn" rounded raised
+                  aria-label="Add content" title="Add content" @click="openAddDialog"></p-button>
+    </main>
+    </p-tabs>
+
+    <add-content-dialog v-model:visible="addDialogVisible" :voice-options="voiceOptions"
+                        :intro-options="introOptions" @notify="notify" @converted="onConverted"></add-content-dialog>
+
+    <!-- Bottom player row, hidden until playback of a library item starts -->
+    <div id="playerBar" v-show="current">
+        <div class="player-shell">
+            <div class="player-row">
+                <p-avatar v-if="playerCover" id="playerCover" :image="playerCover" shape="square" size="large"
+                          @error="onPlayerCoverError"></p-avatar>
+                <div id="playerTitle">
+                    <player-breadcrumb :current="current"></player-breadcrumb>
+                </div>
+                <div id="playNextControl">
+                    <p-toggleswitch v-model="playNext" input-id="playNext"></p-toggleswitch>
+                    <label for="playNext">Auto play next</label>
+                </div>
+            </div>
+            <div class="player-row">
+                <audio ref="playerEl" controls
+                       @timeupdate="onTimeUpdate" @play="onPlay" @pause="onPause"
+                       @ended="onEnded" @seeked="onSeeked" @ratechange="onRateChange"></audio>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script src="https://unpkg.com/vue@3.5.43/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/primevue@4.5.5/umd/primevue.min.js"></script>
+<script src="https://unpkg.com/@primeuix/themes@2.0.3/umd/lara.js"></script>
+<script type="module" src="app.js?v=20261022-5"></script>
+</body>
+</html>

@@ -1,0 +1,456 @@
+@layer reset, primevue, app;
+
+@layer reset {
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+}
+
+@layer app {
+[v-cloak] { display: none; }
+
+:root { color-scheme: light; }
+
+html, body, #app {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    background: var(--p-content-background);
+    color: var(--p-text-color);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+#app {
+    height: 100dvh;
+    display: grid;
+    /* Without an explicit column track the implicit `auto` column grows to the
+       min-content of its widest child (e.g. <audio controls>) and overflows. */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.app-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+}
+.app-header {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    padding: 0 max(1rem, calc((100% - 72rem) / 2));
+    background: var(--p-primary-50);
+    border-bottom: 1px solid var(--p-primary-100);
+    box-shadow: 0 3px 12px -4px color-mix(in srgb, var(--p-primary-950) 12%, transparent);
+}
+.app-navigation .tab-label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.app-navigation .p-tablist-content { overflow: visible; }
+.app-navigation .tab-count { min-width: 0; margin-inline-end: 0.75rem; }
+.tab-count > .p-badge[hidden] { display: none; }
+
+.notification-region {
+    grid-row: 2;
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    max-height: 25dvh;
+    padding: 0.5rem max(1rem, calc((100% - 72rem) / 2));
+    overflow: auto;
+}
+.notification-region:empty { padding-block: 0; }
+.app-notification, .app-notification .p-message-content,
+.app-notification .p-message-text { min-width: 0; }
+.app-notification .p-message-text { flex: 1 1 auto; overflow-wrap: anywhere; }
+
+.app-content {
+    position: relative;
+    grid-row: 3;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+.add-content-fab {
+    position: absolute;
+    inset-inline-end: max(1rem, env(safe-area-inset-right));
+    inset-block-end: max(1rem, env(safe-area-inset-bottom));
+    z-index: 2;
+    width: 3.5rem;
+    height: 3.5rem;
+}
+.app-panels, .app-panels > .p-tabpanel {
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+/* Do not set display on TabPanel: PrimeVue owns inactive panel visibility. */
+.app-view {
+    height: 100%;
+    min-height: 0;
+    padding: 1rem max(1rem, calc((100% - 72rem) / 2));
+    padding-block-end: 5.5rem;
+    overflow: auto;
+}
+#streamForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; }
+#streamForm input[type="file"] { width: 100%; min-width: 0; }
+#streamForm label { margin-top: 0.35rem; font-weight: 600; }
+#streamForm .p-floatlabel label { margin-top: 0; font-weight: 400; }
+.label-row { display: flex; align-items: center; justify-content: space-between; }
+.label-row label { margin: 0; }
+#streamForm .p-multiselect-label { min-width: 0; display: flex; flex-wrap: wrap; }
+#streamForm .p-multiselect-chip { max-width: 100%; }
+#streamForm .p-multiselect-chip .p-chip-label { overflow-wrap: anywhere; white-space: normal; }
+.add-select-overlay { max-width: calc(100vw - 2rem); }
+.add-select-overlay .p-multiselect-option-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.add-select-overlay .p-multiselect-option[aria-label="None"] .p-checkbox,
+.add-select-overlay .p-multiselect-option[aria-label^="Random"] .p-checkbox { display: none; }
+#element { resize: none; }
+.advanced-fields { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 0.5rem; }
+.book-options { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
+
+.element-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+}
+/* Takes the leftover width when there is room; once the row is narrower than
+   name + icons the action group wraps onto its own line instead of squeezing
+   the name into a tall, unreadable column. */
+.element-row > .element-name {
+    flex: 1 1 12rem;
+    min-width: 0;
+    word-break: break-word;
+}
+.element-row > .element-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+}
+
+#jobs > .p-card { width: min(100%, 48rem); margin: 0 auto; }
+.job-list { list-style: none; margin: 0; padding: 0; }
+.job-item {
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--p-content-border-radius);
+}
+.job-item .element-name { font-weight: bold; }
+.job-meta { color: var(--p-text-muted-color); }
+.job-error { color: var(--p-red-500); }
+
+.progress-row {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+.progress-row .p-progressbar {
+    flex: 1;
+}
+.progress-text {
+    font-size: 0.85em;
+    color: var(--p-text-muted-color);
+    white-space: nowrap;
+}
+
+.podcast-discovery-heading, .audiobook-discovery-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.podcast-discovery-heading > span, .audiobook-discovery-heading > span {
+    color: var(--p-text-muted-color);
+    font-size: 0.85rem;
+}
+.podcast-filters, .audiobook-filters {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) repeat(2, minmax(10rem, 14rem)) auto;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0.75rem 0;
+}
+.hide-played, .hide-completed { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.podcast-title, .audiobook-title {
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+.podcast-title {
+    display: block;
+    min-width: 0;
+    text-decoration: underline;
+}
+.podcast-title:hover { color: var(--p-primary-color); }
+.podcast-title-cell { min-width: 0; }
+.podcast-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.podcast-title-row .inline-metadata-warning { flex: 0 0 auto; margin-top: 0.2rem; }
+.podcast-mobile-meta { display: none; }
+.podcast-table .podcast-added { white-space: nowrap; }
+.audiobook-title {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.75rem;
+}
+.audiobook-title:hover { color: var(--p-primary-color); text-decoration: underline; }
+.audiobook-title-text { min-width: 0; overflow-wrap: anywhere; }
+.audiobook-chevron { flex-shrink: 0; margin-inline-start: auto; font-size: 0.75em; }
+.audiobook-title:focus-visible {
+    outline: 2px solid var(--p-primary-color);
+    outline-offset: 3px;
+    border-radius: var(--p-content-border-radius);
+}
+.podcast-table .played-episode > td { color: var(--p-surface-400); }
+.audiobook-table .played-book > td { color: var(--p-text-muted-color); }
+.freshness-badge { flex-shrink: 0; margin-inline-end: 0.35rem; vertical-align: middle; }
+.audiobook-status {
+    --p-chip-border-radius: var(--p-content-border-radius);
+    --p-chip-padding-x: 0.5rem;
+    --p-chip-padding-y: 0.25rem;
+    width: fit-content;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.audiobook-status-new { --p-chip-background: var(--p-surface-100); --p-chip-color: var(--p-text-muted-color); }
+.audiobook-status-started { --p-chip-background: var(--p-primary-50); --p-chip-color: var(--p-primary-700); }
+.audiobook-status-completed { --p-chip-background: var(--p-green-50); --p-chip-color: var(--p-green-700); }
+.inline-metadata-warning { color: var(--p-orange-500); }
+.metadata-warning { color: var(--p-orange-600); }
+.audiobook-actions { display: inline-flex; }
+.audiobook-details { display: grid; gap: 1rem; padding: 0.5rem 0; text-align: left; }
+.audiobook-details.has-cover { grid-template-columns: 7rem minmax(0, 1fr); align-items: start; }
+.audiobook-cover { display: block; width: 100%; object-fit: cover; border-radius: var(--p-content-border-radius); box-shadow: 0 2px 8px color-mix(in srgb, var(--p-surface-900) 25%, transparent); }
+.audiobook-cover-empty { display: grid; place-items: center; aspect-ratio: 2 / 3; color: var(--p-text-muted-color); background: var(--p-surface-100); font-size: 2rem; }
+.audiobook-cards .p-datatable-thead { display: none; }
+.audiobook-cards .p-datatable-tbody > tr > td { border: 0; }
+.audiobook-card { display: grid; gap: 0.75rem; min-width: 0; padding-bottom: 0.75rem; border-bottom: 1px solid var(--p-content-border-color); }
+.audiobook-summary { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.audiobook-info { display: grid; gap: 0.35rem; min-width: 0; justify-items: start; }
+.audiobook-info .audiobook-title { font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
+.audiobook-author { color: var(--p-text-muted-color); }
+.audiobook-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0.25rem 0 0; font-size: 0.85rem; }
+.audiobook-facts dt { display: flex; align-items: center; gap: 0.4rem; color: var(--p-text-muted-color); }
+.audiobook-facts dd { margin: 0; }
+.audiobook-resume .p-splitbutton .p-button:not(.p-splitbutton-dropdown) { justify-content: flex-start; }
+.resume-label { display: inline-flex; align-items: center; gap: 0.6rem; }
+.resume-label .pi { font-size: 1.75rem; }
+.resume-text { display: grid; text-align: left; line-height: 1.2; }
+.chapter-table .p-datatable-thead { display: none; }
+.chapter-table .p-datatable-tbody > tr { cursor: pointer; }
+.chapter-table .p-datatable-tbody > tr:hover { color: var(--p-primary-color); }
+.chapter-table .p-datatable-tbody > tr > td { border-width: 0 0 1px; padding: 0.6rem 0.25rem; }
+.chapter-table .chapter-number-cell, .chapter-table .chapter-action-cell { width: 1%; }
+.chapter-table .p-datatable-tbody > tr > td.chapter-number-cell { padding-inline-end: 0.75rem; }
+.chapter-table .p-datatable-tbody > tr:hover .p-avatar {
+    --p-avatar-background: var(--p-primary-100);
+    --p-avatar-color: var(--p-primary-color);
+}
+.chapter-table .p-datatable-tbody > tr.playing-chapter { color: var(--p-primary-color); font-weight: 600; }
+.chapter-table tr.playing-chapter .p-avatar {
+    --p-avatar-background: var(--p-primary-color);
+    --p-avatar-color: var(--p-primary-contrast-color);
+}
+.chapter-table .chapter-title-cell { max-width: 0; width: 100%; }
+.chapter-table .chapter-title-cell .p-progressbar { --p-progressbar-height: 0.25rem; margin-top: 0.35rem; }
+.chapter-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter-duration { color: var(--p-text-muted-color); font-variant-numeric: tabular-nums; }
+.audiobook-details .played-chapter, .audiobook-card .played-chapter { color: var(--p-surface-400); }
+
+#playerBar {
+    position: relative;
+    z-index: 3;
+    padding: 0.6rem 0;
+    background: var(--p-primary-50);
+    border-top: 1px solid var(--p-primary-100);
+    box-shadow: 0 -3px 12px -4px color-mix(in srgb, var(--p-primary-950) 12%, transparent);
+    min-width: 0;
+}
+.player-shell { width: min(100% - 2rem, 72rem); margin: 0 auto; }
+#playerCover { flex: 0 0 auto; }
+#playerTitle {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: bold;
+    font-size: 0.9em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.player-breadcrumb {
+    width: 100%;
+    min-width: 0;
+}
+.player-breadcrumb .p-breadcrumb-item { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.player-breadcrumb .p-breadcrumb-separator { flex: 0 0 auto; }
+.breadcrumb-item-label {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.breadcrumb-label-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.breadcrumb-item-label:focus-visible {
+    outline: var(--p-focus-ring-width) var(--p-focus-ring-style) var(--p-focus-ring-color);
+    outline-offset: calc(-1 * var(--p-focus-ring-width));
+    border-radius: var(--p-breadcrumb-item-border-radius);
+}
+.breadcrumb-item-label.is-overflowing .breadcrumb-label-text {
+    width: max-content;
+    overflow: visible;
+    text-overflow: clip;
+    animation: breadcrumb-marquee 7s ease-in-out infinite alternate;
+}
+@keyframes breadcrumb-marquee {
+    0%, 15% { transform: translateX(0); }
+    85%, 100% { transform: translateX(var(--marquee-distance, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .breadcrumb-item-label.is-overflowing .breadcrumb-label-text {
+        width: auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        animation: none;
+    }
+}
+.player-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+.player-row + .player-row { margin-top: 0.3rem; }
+.player-row audio {
+    flex: 1;
+    min-width: 0;
+}
+#playNextControl {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.8em;
+    white-space: nowrap;
+    user-select: none;
+}
+#playNextControl label { cursor: pointer; }
+
+@media (max-width: 640px) {
+    .app-header { padding: 0 0.5rem; }
+    .app-navigation {
+        --p-tabs-tab-padding: 0.9rem 0.5rem;
+    }
+    .app-navigation .p-tab { flex: 1 1 0; justify-content: center; min-width: 0; font-size: 0.875rem; }
+    .app-navigation .p-tablist-tab-list { width: 100%; }
+    .notification-region { padding: 0.5rem; }
+    .app-view { padding: 0.5rem; padding-block-end: 5.5rem; }
+    #jobs > .p-card {
+        width: 100%;
+        background: transparent;
+        box-shadow: none;
+        border-radius: 0;
+        color: inherit;
+    }
+    #jobs > .p-card .p-card-body { padding: 0; }
+    #playNextControl label { display: none; }
+    .add-dialog {
+        width: 100vw !important;
+        max-height: 100dvh !important;
+        height: 100dvh;
+        margin: 0;
+        border-radius: 0;
+    }
+    .add-dialog .p-dialog-content { flex: 1; }
+    .podcast-filters, .audiobook-filters { grid-template-columns: 1fr; }
+    .audiobook-cards .p-datatable-tbody > tr > td { padding: 0.5rem 0; }
+    .podcast-table .p-datatable-table {
+        min-width: 0 !important;
+        table-layout: fixed;
+    }
+    .podcast-table .p-datatable-table-container { overflow-x: hidden; }
+    .podcast-table .p-datatable-thead { display: none; }
+    .podcast-table .p-datatable-tbody > tr {
+        display: block;
+        position: relative;
+        padding: 0.5rem;
+    }
+    .podcast-table .p-datatable-tbody > tr > td {
+        display: none;
+        width: 100% !important;
+        border: 0;
+        padding: 0;
+    }
+    .podcast-table .p-datatable-tbody > tr > td:first-child {
+        display: block;
+        max-width: calc(100vw - 2rem);
+        padding-right: 2.5rem;
+        overflow: hidden;
+    }
+    .podcast-table .p-datatable-tbody > tr > td.podcast-actions-cell {
+        position: absolute;
+        top: 0.15rem;
+        right: 0.15rem;
+        display: block;
+        width: auto !important;
+    }
+    .podcast-title-cell { width: 100%; overflow: hidden; }
+    .podcast-title-row { align-items: center; }
+    .podcast-title-row .podcast-title {
+        flex: 1 1 auto;
+        overflow: hidden;
+    }
+    .podcast-title-row .podcast-title > span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .podcast-title-row .inline-metadata-warning { margin-top: 0; }
+    .podcast-mobile-meta {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 0.35rem;
+        margin-top: 0.35rem;
+    }
+    .podcast-meta-pill {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--p-text-muted-color);
+        font-size: 0.72rem;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .podcast-meta-pill + .podcast-meta-pill::before {
+        margin-right: 0.35rem;
+        color: var(--p-text-muted-color);
+        content: "·";
+    }
+    .podcast-table .played-episode .podcast-meta-pill,
+    .podcast-table .played-episode .podcast-meta-pill::before {
+        color: inherit;
+    }
+}
+}

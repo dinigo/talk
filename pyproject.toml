@@ -1,0 +1,74 @@
+[project]
+name = "talk"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = [
+    "fastapi[standard]==0.143.0",
+    "feedparser==6.0.14",
+    "httpx>=0.28.1",
+    "mutagen>=1.48.1",
+    "python-ffmpeg>=2.0.12",
+    "python-dotenv==1.2.4",
+    "python-multipart>=0.0.32",
+    "pyyaml>=6.0.3",
+    "readchar>=4.2.2",
+    "sounddevice>=0.5.5",
+    "soundfile>=0.14.0",
+    "trafilatura==2.3.1",
+    "uvicorn==0.52.4",
+    "pydantic==2.14.1",
+    "ebooklib>=0.20",
+    "beautifulsoup4>=4.15.0",
+    # AGPL-3.0 (commercial license available from Artifex); see src/core/sources/pdf.py
+    "pymupdf>=1.28.0",
+    "pymupdf4llm>=1.28.0",
+    "langdetect>=1.0.9",
+    "certifi==2026.7.22",
+    "truststore==0.10.5",
+    "frozendict>=2.4.7",
+    "numpy==2.5.4",
+    "sqlmodel>=0.0.48",
+    "structlog>=25.4.0",
+    "rich>=15.0.0",
+]
+
+
+[tool.fastapi]
+entrypoint = "src.web.web:app"
+
+[tool.uv]
+package = true
+
+[project.scripts]
+talk = "src.cli.cli:main"
+rss = "src.cli.rss:main"
+audiobook = "src.core.sources.convert:_cli"
+
+# uv pip install -e .
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+# Integration tests use external services and are opt-in: `pytest -m integration`
+# overrides this, since the later -m wins
+addopts = "-m 'not integration'"
+markers = [
+    "integration: marks tests as integration tests (use -m integration to run)",
+]
+
+[dependency-groups]
+dev = [
+    "anyio>=4.14.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ty>=0.0.1a24",
+]
+
+[tool.ty.environment]
+python-version = "3.13"

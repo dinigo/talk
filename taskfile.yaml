@@ -1,0 +1,200 @@
+version: '3'
+
+output: prefixed
+
+set: [errexit, pipefail]
+
+shopt: [globstar]
+
+env:
+  PYTHONWARNINGS: "ignore:invalid value encountered in divide:RuntimeWarning"
+
+tasks:
+
+  test:backend:
+    cmd: uv run pytest tests/
+  test:backend:integration:
+    cmd: uv run pytest -m integration
+  test:frontend:
+    cmd: node --test 'tests/frontend/unit/**/*.test.mjs'
+  test:frontend:browser:
+    desc: Run real-browser regressions using installed Chrome and pinned CDN runtimes
+    env:
+      RUN_BROWSER_TESTS: "1"
+    cmd: node --test 'tests/frontend/browser/*.test.mjs'
+  types:backend:
+    cmd: uv run ty check
+  lint:backend:
+    cmd: uv run ruff --fix
+  lint:frontend:
+    cmd: bunx eslint --fix 'web/**/*.{js,mjs}'
+
+  lint:
+    deps: [ lint:backend, lint:frontend ]
+  types:
+    deps: [ types:backend ]
+  test:
+    deps: [ test:backend, test:frontend, types:backend ]
+
+  env:install:
+    run: once
+    vars:
+      BREW_DEPENDENCIES: uv jq ffmpeg
+    cmd: brew install {{ .BREW_DEPENDENCIES }}
+    status:
+      - brew list --quiet {{ .BREW_DEPENDENCIES }}
+
+  env:deps:
+    run: once
+    deps: [ env:install ]
+    sources:
+      - pyproject.toml
+      - uv.lock
+    cmd: uv sync
+
+  youtube:mp3:
+    desc: "Download best-quality audio of a YouTube URL as mp3 (usage: task youtube:mp3 URL=<url> [OUT_DIR=downloads])"
+    requires:
+      vars: [URL]
+    vars:
+      OUT_DIR: '{{ default "downloads" .OUT_DIR }}'
+      CLEAN_URL: '{{ .URL | replace "\\" "" }}'
+    preconditions:
+      - sh: command -v ffmpeg && (command -v youtubedr || command -v yt-dlp)
+        msg: "ffmpeg and youtubedr (or yt-dlp) required (brew install ffmpeg youtubedr yt-dlp)"
+    cmds:
+      - |
+        set -e
+        mkdir -p "{{ .OUT_DIR }}"
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        download_youtubedr() {
+          command -v youtubedr >/dev/null || return 1
+          # audio-only rows have empty VIDEO and filled AUDIO columns; pick highest bitrate
+          itag=$(youtubedr info "{{ .CLEAN_URL }}" | awk -F'|' '
+            $2 ~ /^ *[0-9]+ *$/ && $4 ~ /^ *$/ && $5 ~ /[a-z]/ { b=$8+0; if (b>max) { max=b; best=$2+0 } }
+            END { print best }') || return 1
+          [ -n "$itag" ] || return 1
+          echo "youtubedr: itag $itag"
+          youtubedr download -q "$itag" -d "$tmp" -o source "{{ .CLEAN_URL }}" || return 1
+          title=$(youtubedr info "{{ .CLEAN_URL }}" | awk -F': *' '/^Title:/ {print $2; exit}' | tr '/:' '__')
+          [ -n "$title" ] || title="youtube-$(date +%s)"
+          ffmpeg -y -loglevel error -i "$tmp/source" -vn -codec:a libmp3lame -q:a 0 "{{ .OUT_DIR }}/$title.mp3"
+          echo "Saved {{ .OUT_DIR }}/$title.mp3"
+        }
+        # youtubedr often gets HTTP 403 from YouTube; yt-dlp is the fallback
+        if ! download_youtubedr; then
+          echo "youtubedr failed, falling back to yt-dlp" >&2
+          yt-dlp -x --audio-format mp3 --audio-quality 0 --no-playlist \
+            --extractor-args "youtube:player_client=mweb" \
+            -o "{{ .OUT_DIR }}/%(title)s.%(ext)s" "{{ .CLEAN_URL }}"
+        fi
+
+  audiobookshelf:
+    desc: "Run Audiobookshelf in Docker, mounting audiobooks/ and seeding a default library"
+    vars:
+      IMAGE: '{{ default "ghcr.io/advplyr/audiobookshelf:latest" .IMAGE }}'
+      NAME: '{{ default "audiobookshelf" .NAME }}'
+      PORT: '{{ default "8080" .PORT }}'
+      ABS_USER: '{{ default "root" .ABS_USER }}'
+      LIBRARY_NAME: '{{ default "Audiobooks" .LIBRARY_NAME }}'
+      AUDIOBOOKS_DIR: "{{ .ROOT_DIR }}/output/audiobooks"
+      PODCASTS_DIR: "{{ .ROOT_DIR }}/output/podcasts"
+      CONFIG_DIR: "{{ .ROOT_DIR }}/audiobookshelf/config"
+      METADATA_DIR: "{{ .ROOT_DIR }}/audiobookshelf/metadata"
+    preconditions:
+      - sh: test -n "$ABS_PASS"
+        msg: "Set the ABS_PASS environment variable to your Audiobookshelf password."
+    cmds:
+      - mkdir -p "{{ .CONFIG_DIR }}" "{{ .METADATA_DIR }}" "{{ .AUDIOBOOKS_DIR }}" "{{ .PODCASTS_DIR }}"
+      - docker rm -f "{{ .NAME }}" 2>/dev/null || true
+      - |
+        docker run -d \
+            --name="{{ .NAME }}" \
+            --publish="127.0.0.1:{{ .PORT }}:80" \
+            --volume="{{ .AUDIOBOOKS_DIR }}:/audiobooks" \
+            --volume="{{ .PODCASTS_DIR }}:/podcasts" \
+            --volume="{{ .CONFIG_DIR }}:/config" \
+            --volume="{{ .METADATA_DIR }}:/metadata" \
+            --restart unless-stopped \
+            "{{ .IMAGE }}"
+      - task: audiobookshelf:bootstrap
+        vars:
+          PORT: "{{ .PORT }}"
+          ABS_USER: "{{ .ABS_USER }}"
+          LIBRARY_NAME: "{{ .LIBRARY_NAME }}"
+      - echo "Audiobookshelf → http://localhost:{{ .PORT }} (login {{ .ABS_USER }})"
+
+
+  serve:
+    cmd: uv run uvicorn src.web.web:app --reload --host 0.0.0.0
+
+  audiobookshelf:bootstrap:
+    desc: "Create the root user (if needed) and a default library mapped to /audiobooks"
+    internal: true
+    vars:
+      PORT: '{{ default "8080" .PORT }}'
+      ABS_USER: '{{ default "root" .ABS_USER }}'
+      LIBRARY_NAME: '{{ default "Audiobooks" .LIBRARY_NAME }}'
+      BASE_URL: "http://localhost:{{ .PORT }}"
+    env:
+      ABS_USER: "{{ .ABS_USER }}"
+    cmds:
+      - |
+        for i in $(seq 1 60); do
+          [ "$(curl -s -o /dev/null -w '%{http_code}' "{{ .BASE_URL }}/healthcheck")" = "200" ] && break
+          sleep 1
+        done
+
+      - |
+        is_init=$(curl -s "{{ .BASE_URL }}/status" | jq -r '.isInit')
+        if [ "$is_init" != "true" ]; then
+          echo "Creating root user '{{ .ABS_USER }}'..."
+          jq -cn '{newRoot:{username:env.ABS_USER,password:env.ABS_PASS}}' | \
+            curl -s -X POST "{{ .BASE_URL }}/init" \
+              -H 'Content-Type: application/json' --data-binary @- >/dev/null
+          sleep 2
+        fi
+
+      - |
+        token=$(jq -cn '{username:env.ABS_USER,password:env.ABS_PASS}' | \
+          curl -s -X POST "{{ .BASE_URL }}/login" \
+            -H 'Content-Type: application/json' --data-binary @- \
+          | jq -r '.user.token // .user.accessToken // empty' 2>/dev/null || true)
+        if [ -z "$token" ]; then
+          echo "Could not authenticate as '{{ .ABS_USER }}'. Existing config has different credentials."
+          echo "Run 'task audiobookshelf:reset' to wipe config/ and re-seed the library."
+          exit 0
+        fi
+
+        exists=$(curl -s -H "Authorization: Bearer $token" "{{ .BASE_URL }}/api/libraries" \
+          | jq -r '[.libraries[]?.folders[]?.fullPath] | index("/audiobooks")' 2>/dev/null || true)
+        if [ "$exists" != "null" ] && [ -n "$exists" ]; then
+          echo "Default library already mapped to /audiobooks."
+          exit 0
+        fi
+
+        curl -s -X POST "{{ .BASE_URL }}/api/libraries" \
+          -H "Authorization: Bearer $token" \
+          -H 'Content-Type: application/json' \
+          -d '{"name":"{{ .LIBRARY_NAME }}","folders":[{"fullPath":"/audiobooks"}],"mediaType":"book"}' >/dev/null
+
+  audiobookshelf:stop:
+    desc: "Stop and remove the Audiobookshelf container"
+    vars:
+      NAME: '{{ default "audiobookshelf" .NAME }}'
+    cmd: docker rm -f "{{ .NAME }}"
+
+  audiobookshelf:reset:
+    desc: "Wipe Audiobookshelf config/metadata and re-seed the library"
+    vars:
+      CONFIG_DIR: "{{ .ROOT_DIR }}/audiobookshelf/config"
+      METADATA_DIR: "{{ .ROOT_DIR }}/audiobookshelf/metadata"
+    preconditions:
+      - sh: test -n "$ABS_PASS"
+        msg: "Set the ABS_PASS environment variable to your Audiobookshelf password."
+    cmds:
+      - task: audiobookshelf:stop
+      - rm -rf "{{ .CONFIG_DIR }}" "{{ .METADATA_DIR }}"
+      - task: audiobookshelf
+

@@ -1,0 +1,17 @@
+# Copy to config.yaml. Paths are relative to that file unless absolute.
+voices: {}
+# To add a reference voice, replace {} with a mapping like this:
+#   example:
+#     display: Example voice
+#     lang: [en]
+#     path: voices/example.wav
+#     transcript: "The exact words spoken in the reference recording."
+
+clips: {}
+#   intro: music/intro.mp3
+
+rss: {}
+#   example:
+#     url: https://example.org/feed.xml
+#     voice: example
+#     intro: false
