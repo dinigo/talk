@@ -16,7 +16,8 @@ variable and binds Audiobookshelf to loopback.
 
 ## Docker
 
-GitHub Actions publishes `ghcr.io/dinigo/talk:latest` for amd64 and arm64 on
+GitHub Actions publishes `ghcr.io/dinigo/talk:latest` for amd64 (Intel and AMD)
+and arm64 (including Apple silicon) on
 pushes to `main`, with a `sha-<commit>` tag for each build. Set the package
 visibility to public in GitHub to allow anonymous pulls. Use the published image
 in place of `talk` below, or build locally:
